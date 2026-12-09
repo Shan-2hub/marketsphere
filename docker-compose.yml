@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: market_dev
+      POSTGRES_DB: marketsphere
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U market -d marketsphere"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+  redis:
+    image: redis:7-alpine
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://market:market_dev@postgres:5432/marketsphere?schema=public
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: http://localhost:3002
+    ports: ["4002:4000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [private]
+  web:
+    build: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4002/api/v1
+    ports: ["3002:3000"]
+    depends_on: [api]
+    networks: [private]
+  recommendations:
+    build: ./services/recommendations
+    ports: ["8002:8000"]
+    networks: [private]
+  worker:
+    build: ./apps/api
+    command: ["node", "src/worker.js"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://market:market_dev@postgres:5432/marketsphere?schema=public
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [private]
+volumes:
+  pgdata:
+  redisdata:
+networks:
+  private:
+    driver: bridge
