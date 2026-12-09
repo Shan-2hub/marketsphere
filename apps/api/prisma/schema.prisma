@@ -1,22 +1,233 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql" url = env("DATABASE_URL") }
-enum Role { CUSTOMER SELLER WAREHOUSE SUPPORT ADMIN }
-enum ReservationStatus { ACTIVE RELEASED CONSUMED }
-enum OrderStatus { PENDING PAID PROCESSING SHIPPED DELIVERED CANCELLED RETURN_REQUESTED RETURNED REFUNDED }
-model User { id String @id @default(uuid()) email String @unique passwordHash String name String role Role @default(CUSTOMER) active Boolean @default(true) seller Seller? cart Cart? orders Order[] reviews Review[] createdAt DateTime @default(now()) }
-model Seller { id String @id @default(uuid()) userId String @unique user User @relation(fields:[userId],references:[id]) storeName String status String @default("PENDING") commissionRate Decimal @default(10) @db.Decimal(5,2) products Product[] settlements Settlement[] }
-model Product { id String @id @default(uuid()) sellerId String seller Seller @relation(fields:[sellerId],references:[id]) name String description String @default("") category String active Boolean @default(true) skus SKU[] reviews Review[] createdAt DateTime @default(now()) @@index([category,active]) }
-model SKU { id String @id @default(uuid()) productId String product Product @relation(fields:[productId],references:[id],onDelete:Cascade) code String @unique priceCents Int stock Int @default(0) reserved Int @default(0) warehouse String @default("Main") orderItems OrderItem[] reservations StockReservation[] }
-model StockMovement { id String @id @default(uuid()) skuId String quantity Int reason String reference String? idempotencyKey String @unique createdAt DateTime @default(now()) }
-model Cart { id String @id @default(uuid()) userId String @unique user User @relation(fields:[userId],references:[id]) items CartItem[] updatedAt DateTime @updatedAt }
-model CartItem { id String @id @default(uuid()) cartId String cart Cart @relation(fields:[cartId],references:[id],onDelete:Cascade) skuId String quantity Int @@unique([cartId,skuId]) }
-model Order { id String @id @default(uuid()) userId String user User @relation(fields:[userId],references:[id]) status OrderStatus @default(PENDING) totalCents Int idempotencyKey String @unique items OrderItem[] payment Payment? reservations StockReservation[] returnRequest ReturnRequest? createdAt DateTime @default(now()) @@index([userId,createdAt]) }
-model OrderItem { id String @id @default(uuid()) orderId String order Order @relation(fields:[orderId],references:[id]) skuId String sku SKU @relation(fields:[skuId],references:[id]) productName String quantity Int unitPriceCents Int }
-model Payment { id String @id @default(uuid()) orderId String @unique order Order @relation(fields:[orderId],references:[id]) provider String @default("sandbox") providerPaymentId String? status String @default("PENDING") amountCents Int }
-model WebhookEvent { id String @id provider String processedAt DateTime @default(now()) }
-model Promotion { id String @id @default(uuid()) code String @unique percentOff Int active Boolean @default(true) startsAt DateTime? endsAt DateTime? }
-model Review { id String @id @default(uuid()) productId String product Product @relation(fields:[productId],references:[id]) userId String user User @relation(fields:[userId],references:[id]) rating Int comment String @default("") createdAt DateTime @default(now()) @@unique([productId,userId]) }
-model ReturnRequest { id String @id @default(uuid()) orderId String @unique order Order @relation(fields:[orderId],references:[id]) refund Refund? reason String status String @default("REQUESTED") refundCents Int createdAt DateTime @default(now()) }
-model Settlement { id String @id @default(uuid()) sellerId String seller Seller @relation(fields:[sellerId],references:[id]) period String grossCents Int commissionCents Int netCents Int status String @default("PENDING") }
-model StockReservation { id String @id @default(uuid()) orderId String order Order @relation(fields:[orderId],references:[id],onDelete:Cascade) skuId String sku SKU @relation(fields:[skuId],references:[id]) quantity Int status ReservationStatus @default(ACTIVE) expiresAt DateTime idempotencyKey String @unique createdAt DateTime @default(now()) @@index([status,expiresAt]) @@index([orderId]) }
-model Refund { id String @id @default(uuid()) returnRequestId String @unique returnRequest ReturnRequest @relation(fields:[returnRequestId],references:[id]) amountCents Int status String @default("PENDING") providerRefundId String? @unique idempotencyKey String @unique createdAt DateTime @default(now()) updatedAt DateTime @updatedAt }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  SELLER
+  WAREHOUSE
+  SUPPORT
+  ADMIN
+}
+
+enum ReservationStatus {
+  ACTIVE
+  RELEASED
+  CONSUMED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURNED
+  REFUNDED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(CUSTOMER)
+  active       Boolean  @default(true)
+  seller       Seller?
+  cart         Cart?
+  orders       Order[]
+  reviews      Review[]
+  createdAt    DateTime @default(now())
+}
+
+model Seller {
+  id             String       @id @default(uuid())
+  userId         String       @unique
+  user           User         @relation(fields: [userId], references: [id])
+  storeName      String
+  status         String       @default("PENDING")
+  commissionRate Decimal      @default(10) @db.Decimal(5, 2)
+  products       Product[]
+  settlements    Settlement[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  sellerId    String
+  seller      Seller   @relation(fields: [sellerId], references: [id])
+  name        String
+  description String   @default("")
+  category    String
+  active      Boolean  @default(true)
+  skus        SKU[]
+  reviews     Review[]
+  createdAt   DateTime @default(now())
+
+  @@index([category, active])
+  @@index([name])
+}
+
+model SKU {
+  id           String             @id @default(uuid())
+  productId    String
+  product      Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  code         String             @unique
+  priceCents   Int
+  stock        Int                @default(0)
+  reserved     Int                @default(0)
+  warehouse    String             @default("Main")
+  orderItems   OrderItem[]
+  reservations StockReservation[]
+}
+
+model StockMovement {
+  id             String   @id @default(uuid())
+  skuId          String
+  quantity       Int
+  reason         String
+  reference      String?
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  @@index([skuId, createdAt])
+}
+
+model Cart {
+  id        String     @id @default(uuid())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id])
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id       String @id @default(uuid())
+  cartId   String
+  cart     Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  skuId    String
+  quantity Int
+
+  @@unique([cartId, skuId])
+}
+
+model Order {
+  id             String             @id @default(uuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id])
+  status         OrderStatus        @default(PENDING)
+  totalCents     Int
+  idempotencyKey String             @unique
+  items          OrderItem[]
+  payment        Payment?
+  reservations   StockReservation[]
+  returnRequest  ReturnRequest?
+  createdAt      DateTime           @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model OrderItem {
+  id              String @id @default(uuid())
+  orderId         String
+  order           Order  @relation(fields: [orderId], references: [id])
+  skuId           String
+  sku             SKU    @relation(fields: [skuId], references: [id])
+  productName     String
+  quantity        Int
+  unitPriceCents  Int
+}
+
+model Payment {
+  id                String  @id @default(uuid())
+  orderId           String  @unique
+  order             Order   @relation(fields: [orderId], references: [id])
+  provider          String  @default("sandbox")
+  providerPaymentId String? @unique
+  status            String  @default("PENDING")
+  amountCents       Int
+}
+
+model WebhookEvent {
+  id          String   @id
+  provider    String
+  processedAt DateTime @default(now())
+}
+
+model Promotion {
+  id         String    @id @default(uuid())
+  code       String    @unique
+  percentOff Int
+  active     Boolean   @default(true)
+  startsAt   DateTime?
+  endsAt     DateTime?
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([productId, userId])
+}
+
+model ReturnRequest {
+  id          String   @id @default(uuid())
+  orderId     String   @unique
+  order       Order    @relation(fields: [orderId], references: [id])
+  refund      Refund?
+  reason      String
+  status      String   @default("REQUESTED")
+  refundCents Int
+  createdAt   DateTime @default(now())
+}
+
+model Settlement {
+  id              String  @id @default(uuid())
+  sellerId        String
+  seller          Seller  @relation(fields: [sellerId], references: [id])
+  period          String
+  grossCents      Int
+  commissionCents Int
+  netCents        Int
+  status          String  @default("PENDING")
+}
+
+model StockReservation {
+  id             String            @id @default(uuid())
+  orderId        String
+  order          Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  skuId          String
+  sku            SKU               @relation(fields: [skuId], references: [id])
+  quantity       Int
+  status         ReservationStatus @default(ACTIVE)
+  expiresAt      DateTime
+  idempotencyKey String            @unique
+  createdAt      DateTime          @default(now())
+
+  @@index([status, expiresAt])
+  @@index([orderId])
+}
+
+model Refund {
+  id              String        @id @default(uuid())
+  returnRequestId String        @unique
+  returnRequest   ReturnRequest @relation(fields: [returnRequestId], references: [id])
+  amountCents     Int
+  status          String        @default("PENDING")
+  providerRefundId String?       @unique
+  idempotencyKey  String        @unique
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
