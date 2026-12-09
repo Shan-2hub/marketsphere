@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info:
+  title: MarketSphere Commerce API
+  version: 1.0.0
+servers:
+  - url: http://localhost:4002/api/v1
+paths:
+  /health:
+    get:
+      summary: API, PostgreSQL and Redis readiness
+      responses:
+        '200': {description: Ready}
+  /auth/register:
+    post:
+      summary: Register a customer
+      responses:
+        '201': {description: Created}
+  /auth/login:
+    post:
+      summary: Authenticate and return JWT
+      responses:
+        '200': {description: Authenticated}
+  /products:
+    get:
+      summary: Paginated searchable product catalog
+      responses:
+        '200': {description: Product page}
+  /checkout:
+    post:
+      summary: Create idempotent order with expiring stock reservation
+      security: [{BearerAuth: []}]
+      responses:
+        '201': {description: Order created}
+  /orders:
+    get:
+      summary: List orders visible to authenticated user
+      security: [{BearerAuth: []}]
+      responses:
+        '200': {description: Orders}
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
