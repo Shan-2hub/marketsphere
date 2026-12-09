@@ -85,6 +85,7 @@ model SKU {
   warehouse    String             @default("Main")
   orderItems   OrderItem[]
   reservations StockReservation[]
+  cartItems    CartItem[]
 }
 
 model StockMovement {
@@ -112,6 +113,7 @@ model CartItem {
   cartId   String
   cart     Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
   skuId    String
+  sku      SKU    @relation(fields: [skuId], references: [id])
   quantity Int
 
   @@unique([cartId, skuId])
